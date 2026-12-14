@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+backups/
+prepared/
+*.sqlite*
+*.db*
+*.tgz
+*.zip
+*.pem
+*.crt
+*.conf
+*.state
+**/.kobo/
+.env
+manifest.json

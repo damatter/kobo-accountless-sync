@@ -1,0 +1,3 @@
+menu_item:main:Tailscale Connect:cmd_spawn:quiet:/opt/tailscale/start.sh && /opt/tailscale/tailscale up --timeout=15s
+menu_item:main:Tailscale Disconnect:cmd_output:5000:/opt/tailscale/tailscale down
+menu_item:main:Tailscale Status:cmd_output:5000:/opt/tailscale/tailscale status

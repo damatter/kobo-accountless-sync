@@ -1,0 +1,13 @@
+# Merge these labels into EXISTING services. This is not a complete Compose stack.
+# Requires DockTail to be installed and authorized; labels alone do not deploy it.
+services:
+  calibre-web-automated:
+    labels:
+      - "docktail.service.enable=true"
+      - "docktail.service.name=calibre"
+      - "docktail.service.port=8083"
+  shelfmark:
+    labels:
+      - "docktail.service.enable=true"
+      - "docktail.service.name=shelfmark"
+      - "docktail.service.port=8084"

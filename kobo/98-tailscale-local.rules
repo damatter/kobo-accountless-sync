@@ -1,0 +1,1 @@
+ACTION=="add", KERNEL=="loop0", RUN+="/opt/tailscale/boot.sh"
