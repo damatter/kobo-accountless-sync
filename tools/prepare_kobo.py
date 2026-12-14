@@ -87,8 +87,10 @@ def assert_no_pending_wal(database):
         raise ValueError('Nonempty SQLite WAL found. Close database editors cleanly and retry; do not delete the WAL.')
 
 
-def prepare(kobo, output, endpoint, apply=False):
+def prepare(kobo, output, endpoint, apply=False, storefront=None):
     endpoint, _ = endpoint_parts(endpoint)
+    if storefront is not None and not re.fullmatch(r'[A-Za-z]{2}', storefront):
+        raise ValueError('Storefront must be a two-letter code, such as US, CA or GB.')
     kobo = kobo.resolve(strict=True)
     source = kobo / '.kobo'
     database = source / FILES[0]
@@ -111,13 +113,16 @@ def prepare(kobo, output, endpoint, apply=False):
                     'IsLibraryMigrated', 'Storefront', 'KoboAccessToken', 'KoboAccessTokenExpiry'}
         if not required <= columns:
             raise ValueError('Unexpected user-table schema.')
-        rows = check.execute('select UserID, UserEmail from user').fetchall()
+        rows = check.execute('select UserID, UserEmail, Storefront from user').fetchall()
     local = [row for row in rows if row[1] == LOCAL_EMAIL]
     unknown = [row for row in rows if row[0] != FACTORY_USER and row[1] != LOCAL_EMAIL]
     if unknown or len(local) > 1:
         raise ValueError('Existing non-demo account found. This guide does not migrate real Kobo accounts.')
     if any(row[0] == FACTORY_USER for row in local):
         raise ValueError('The factory demo row was relabelled as a local user. Restore its original backup first.')
+    existing_storefront = next((row[2] for row in rows if isinstance(row[2], str)
+                               and re.fullmatch(r'[A-Za-z]{2}', row[2])), None)
+    storefront = (storefront or existing_storefront or 'US').upper()
     output.mkdir(parents=True, exist_ok=False)
     restore = output / 'restore/.kobo'
     prepared = output / 'install/.kobo'
@@ -136,7 +141,7 @@ def prepare(kobo, output, endpoint, apply=False):
                 (UserID, UserKey, UserDisplayName, UserEmail, IsOneStoreAccount,
                  IsLibraryMigrated, Storefront, KoboAccessToken, KoboAccessTokenExpiry)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-                (local_id, str(uuid.uuid4()), 'CWA Local Reader', LOCAL_EMAIL, 'true', 'true', 'CA',
+                (local_id, str(uuid.uuid4()), 'CWA Local Reader', LOCAL_EMAIL, 'true', 'true', storefront,
                  local_token(local_id), '2099-12-31T23:59:59.0000000Z'))
         connection.commit()
         if connection.execute('pragma integrity_check').fetchall() != [('ok',)]:
@@ -203,9 +208,10 @@ def main():
     parser.add_argument('--api-endpoint', required=True, help='Your private CWA URL ending /kobo/TOKEN')
     parser.add_argument('--output', type=Path, required=True, help='A NEW folder on the computer for backup and prepared files')
     parser.add_argument('--apply', action='store_true', help='Also install the prepared pair onto the USB device')
+    parser.add_argument('--storefront', help='Two-letter storefront for a NEW local user; default: existing reader value, then US')
     args = parser.parse_args()
     try:
-        result = prepare(args.kobo, args.output, args.api_endpoint, args.apply)
+        result = prepare(args.kobo, args.output, args.api_endpoint, args.apply, args.storefront)
     except (OSError, ValueError, sqlite3.Error, RuntimeError) as error:
         parser.exit(1, 'Stopped: ' + str(error) + '\n')
     print('Installed and verified.' if args.apply else 'Prepared only; device files unchanged.')

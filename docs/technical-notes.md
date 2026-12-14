@@ -1,12 +1,12 @@
-# What was observed, and what remains untested
+# How accountless native sync works
 
-## Successful device change
+## Account and configuration changes
 
-The working installation was performed over USB by preparing a database/configuration pair from the reader's own files, verifying the copies, installing both and restarting. The owner then reported that the setup appeared to be working perfectly.
+The setup creates a local reader identity in `KoboReader.sqlite` and directs native sync to a CWA user's private sync URL. No Kobo account registration is required. The existing factory user and book/reading tables are preserved.
 
-The original database passed `integrity_check`. All **33 existing tables** were compared before installation; only an additional `user` row was introduced. The factory row, opaque fields and all other tables were preserved. The configuration change set was exactly four keys: `SideloadedMode`, `api_endpoint`, `oauth_host`, and `reading_services_host`.
+The configuration change set is four keys: `SideloadedMode`, `api_endpoint`, `oauth_host`, and `reading_services_host`. The generated database and configuration form a matching pair and should be installed or restored together.
 
-No real Kobo account was registered. No Kobo firmware binary was patched for the accountless-sync change. CWA's existing sync token was used, with proxy-to-Kobo disabled and its external port set to the exposed service's port. Its initialization endpoint was reached over Tailscale and returned the appropriate service host for images, OAuth and reading services.
+CWA must supply local authentication responses with proxy-to-Kobo disabled. Its externally advertised scheme, host and port must be reachable from the reader, so initialization can return usable image, OAuth and reading-service URLs. The network transport and CWA deployment method do not change the local-account mechanism.
 
 ## Matching-firmware observations
 
@@ -19,11 +19,11 @@ Static analysis used `libnickel.so.1.0.0` from the official Clara Colour **4.46.
 | File offset `0x013c3800` | Contains the public factory demo UUID `490661bd-1aaa-4ffe-8680-b0a51f103ad8`. |
 | `UpgradeOAuthTokenCommand::populateQueue`, `0x008d3a60` | Skips its discovery/upgrade path when an access token exists and its parsed expiry is valid and later than current UTC. |
 
-These observations explain why changing account flags on the demo row was insufficient and why a separate local row plus a future-dated local token was tried. The on-device result supports this combination; it does not prove every authentication path behaves identically on other releases.
+These checks explain why changing account flags on a demo row is insufficient. A separate local row satisfies the non-bundled-user check, while a local token with a future expiry avoids the OAuth upgrade path on this firmware. Other firmware can implement different checks.
 
 ## Local identity
 
-The helper uses the same field pattern as the successful device change:
+The helper creates the following fields for a new local identity:
 
 | Field | Value |
 | --- | --- |
@@ -33,20 +33,20 @@ The helper uses the same field pattern as the successful device change:
 | `UserEmail` | `reader@cwa.local`, a local marker |
 | `IsOneStoreAccount` | Text `true` |
 | `IsLibraryMigrated` | Text `true` |
-| `Storefront` | `CA` |
+| `Storefront` | Copied from the reader when available; otherwise `US`, or the `--storefront` override |
 | `KoboAccessToken` | Unsigned local JWT with `sub` equal to the generated ID and `exp=4102444800` |
 | `KoboAccessTokenExpiry` | `2099-12-31T23:59:59.0000000Z` |
 | Other fields | Schema defaults; legacy auth fields and device ID left unset |
 
 The local JWT is a compatibility placeholder. It cannot authenticate to Kobo and is not the credential granting access to CWA; CWA's private URL token provides that access. Keep Kobo proxying disabled.
 
-Independent [Kobo Shelf notes](https://tangled.org/darksailor.dev/kobo-shelf/blob/main/docs/README.md) describe related local-account/OAuth experiments on other 4.x firmware. This guide's successful CWA combination was separately tested; the two servers' authentication details are not interchangeable.
+Independent [Kobo Shelf notes](https://tangled.org/darksailor.dev/kobo-shelf/blob/main/docs/README.md) describe related local-account/OAuth behavior on other 4.x firmware. Server-specific authentication details are not interchangeable.
 
 ## Validation of the published helper
 
-The hardware change preceded this reusable Python wrapper. Tests cover preservation of existing opaque SQLite text, reading rows and configuration values; preparation without device writes; successful paired installation; repeated use without adding duplicate local users; refusal of other firmware, nonempty WAL and existing real accounts; and rollback after a simulated second-file write failure.
+Automated tests cover preservation of existing opaque SQLite text, reading rows and configuration values; preparation without device writes; successful paired installation; repeated use without adding duplicate local users; refusal of other firmware, nonempty WAL and existing real accounts; and rollback after a simulated second-file write failure.
 
-The helper can also be checked against a **private copy** of the original device database/configuration. Never commit that fixture. Run the published synthetic tests with:
+Run the synthetic tests with:
 
 ```sh
 python -m unittest discover -s tests -v

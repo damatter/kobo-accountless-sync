@@ -8,9 +8,9 @@ Do not accept an account/device reset as a troubleshooting step.
 2. Restore **both** originals from your output folder's `restore/.kobo/` to their matching device paths.
 3. Safely eject, unplug, and restart normally.
 
-That restores the previous sideloaded configuration. If a reset already happened, restoring only the old database is not a complete reconstruction of missing books/mods; use the full USB backup and reinstall any lost system-side components.
+That restores the account/database state and settings captured by the backup. Keep a copy of the current files first if they contain newer reading progress. After a factory reset, restoring only the old database is not a complete reconstruction of missing books/mods; use the full USB backup and reinstall any lost system-side components.
 
-The failure that led to this guide came from retaining the **factory demo UserID** and changing its account flags. The firmware still treated it as bundled. This guide adds a separate user and preserves the original. Do not delete the entire `user` table or copy someone else's account row.
+Check that the local user has a different ID from the **factory demo UserID**. Changing the demo user's account flags does not stop firmware from treating it as bundled. The helper adds a separate user and preserves the original. Do not delete the entire `user` table or copy another device's account row.
 
 ## The helper reports a SQLite WAL
 
@@ -22,19 +22,19 @@ An empty journal can be left by SQLite readers; `--apply` checkpoints/closes it 
 
 Check these in order:
 
-1. Wi-Fi is connected, and NickelMenu's Tailscale Status works if using a tailnet address.
-2. Another tailnet device can open the **same CWA service URL and port**.
-3. The URL contains the right CWA user's `/kobo/TOKEN`, not Shelfmark's address or an OPDS URL.
+1. Wi-Fi is connected and any required VPN is active on the reader.
+2. The reader can reach the **same CWA address and port** used in its sync configuration. A successful connection from another computer alone does not establish the reader's route, DNS or permissions.
+3. The URL contains the right CWA user's `/kobo/TOKEN`, rather than an OPDS URL or the address of a different application.
 4. CWA has Kobo sync enabled and **Kobo Store proxying disabled**.
 5. That user can download the test book and it has a usable format. If shelf-only syncing is enabled, include it in a shelf selected for sync.
 6. CWA's external port matches the address the Kobo uses.
 7. If earlier attempts consumed CWA's first-sync book list, select **Force Full Kobo Sync** on the user's page and sync again.
 
-Inspect CWA logs around the time of the attempt using your **actual container/service name**. Redact `/kobo/TOKEN`, credentials and device/account identifiers before sharing logs.
+Inspect the CWA application/access logs around the time of the attempt using the logging tools for its installation. Redact `/kobo/TOKEN`, credentials and device/account identifiers before sharing logs.
 
 ## Covers fail, or generated URLs have the wrong port
 
-CWA's initialization response builds image URLs using the external port and forwarded host/protocol. A service exposed on HTTP 80 needs external port 80, even if the container listens on 8083. A proxy must provide accurate forwarded information. Keep CWA at the hostname's URL root for the helper's tested layout; a subpath deployment is outside its supported configuration.
+CWA's initialization response builds image URLs using the external port and forwarded host/protocol. The external port must match the port the reader uses, which may differ from the application's listening port behind a proxy. A proxy must provide accurate forwarded information. Keep CWA at the hostname's URL root for the helper's supported layout; a subpath deployment is outside its supported configuration.
 
 ## Sync hangs after books arrive
 
@@ -44,7 +44,7 @@ CWA v4.0.8 includes local OAuth and reading-service handling, but some resource 
 
 ## Tailscale does not reconnect
 
-Use Connect, then inspect the root-side daemon/boot logs described in [tailscale.md](tailscale.md). If the daemon is running but authentication is required, authorize it again through the URL shown by `tailscale up`. Check the device's key-expiry/approval state and service access rules in your Tailscale admin console.
+Use the connection/status controls provided by the reader's Tailscale installation. If using this repository's optional installer, inspect the daemon/boot logs described in [tailscale.md](tailscale.md). If authentication is required, authorize the device again through the URL shown by `tailscale up`. Check device approval, key expiry, routes and access rules in the Tailscale admin console.
 
 If logs show certificate validation errors, check the Kobo clock and CA bundle. Avoid setting the clock backwards or bypassing TLS checks. If they show TUN errors, verify `/dev/net/tun` and firmware/kernel compatibility.
 

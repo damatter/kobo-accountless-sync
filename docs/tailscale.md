@@ -1,12 +1,14 @@
-# Tailscale on Kobo Clara Colour
+# Optional: install Tailscale on a Kobo
 
-This is the system-wide TUN approach used with firmware **4.46.23852**, kernel **4.9.77**, and Tailscale **1.106.5**. Both Nickel (the stock Kobo interface) and KOReader use the resulting network connection. This is a community integration, not a Kobo-supported installation.
+Skip this appendix if Tailscale already works on the reader, or CWA is reachable without it. Complete [KoboPatch Web UI setup](../README.md#1-prepare-the-kobo-with-kobopatch-web-ui) first.
+
+These scripts install a system-wide TUN client for Nickel (the stock Kobo interface) and optional reading applications. They target **ARMv7**, with the tested combination of Clara Colour firmware **4.46.23852**, kernel **4.9.77**, and Tailscale **1.106.5**. They do not configure the CWA server or tailnet access policy.
 
 ## 1. Obtain one-time root access
 
 The installation writes `/opt` and a udev rule, so USB storage access alone is insufficient for this step. You need a working root shell, such as SSH installed by your existing Kobo modification setup.
 
-On the setup this guide came from, `.kobo/ssh-disabled` contained instructions to rename it to `ssh-enabled`, restart, and connect with `ssh root@DEVICE_LAN_IP`. **Use that route only if your own device already has that marker and its SSH support installed.** Creating a similarly named file does not install an SSH server. Otherwise follow the documentation for your chosen Kobo SSH/root-access package.
+Some modification packages provide a `.kobo/ssh-disabled` marker with instructions for enabling SSH. If that file exists, read and follow the instructions it contains. Otherwise follow the documentation for the SSH/root-access package installed on the reader; a marker file alone does not install an SSH server.
 
 Connect over your local network. Do not expose the root SSH service to the public internet. You can disable it again after installation; Tailscale's Kobo client here uses `--shields-up` and does not require incoming SSH connections.
 
@@ -22,7 +24,7 @@ cat /proc/misc | grep tun
 df -h / /mnt/onboard
 ```
 
-For the tested reader, the results included `armv7l`, Linux `4.9.77`, `/dev/net/tun` with major/minor `10,200`, and `200 tun` in `/proc/misc`. There was over 700 MB free on `/`. Stop if the architecture differs or TUN is unavailable; these files do not add missing kernel support.
+The installer requires `armv7l`, an available `/dev/net/tun` device, and enough free system storage for the extracted binaries and state. `200 tun` in `/proc/misc` indicates the TUN driver is present. Stop if the architecture differs or TUN is unavailable; these files do not add missing kernel support.
 
 ## 3. Transfer the official ARM package and scripts
 
@@ -102,4 +104,4 @@ Keep the original official archive/version recorded. Before changing binaries, d
 
 Treat `/opt/tailscale/state` as a device credential. Firmware updates and factory resets may require restoring/reinstalling the root-side files even when `.adds` survives. Do not keep the only copy of your backup on the Kobo itself.
 
-Return to [README step 4](../README.md#4-configure-cwa-and-get-your-sync-url).
+Return to [the main guide](../README.md#2-have-cwa-reachable-from-the-reader).

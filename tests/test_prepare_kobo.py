@@ -60,6 +60,24 @@ class PrepareTests(unittest.TestCase):
         self.assertIn(b'ExcludeSyncFolders=(\\\\.(?!kobo|adobe).+)', config)
         self.assertNotIn(b'\n', config.replace(b'\r\n', b''))
 
+    def test_storefront_preservation_override_and_default(self):
+        def new_storefront(output):
+            with sqlite3.connect(output / 'install/.kobo/KoboReader.sqlite') as connection:
+                result = connection.execute('select Storefront from user where UserEmail=?', (module.LOCAL_EMAIL,)).fetchone()[0]
+            connection.close()
+            return result
+        default = module.prepare(self.kobo, self.base / 'default', ENDPOINT)
+        self.assertEqual('US', new_storefront(default))
+        with sqlite3.connect(self.kobo / '.kobo/KoboReader.sqlite') as connection:
+            connection.execute('update user set Storefront=? where UserID=?', ('GB', module.FACTORY_USER))
+        connection.close()
+        preserved = module.prepare(self.kobo, self.base / 'preserved', ENDPOINT)
+        self.assertEqual('GB', new_storefront(preserved))
+        override = module.prepare(self.kobo, self.base / 'override', ENDPOINT, storefront='fr')
+        self.assertEqual('FR', new_storefront(override))
+        with self.assertRaises(ValueError):
+            module.prepare(self.kobo, self.base / 'invalid', ENDPOINT, storefront='Canada')
+
     def test_repeated_application_reuses_local_user(self):
         module.prepare(self.kobo, self.base / 'first', ENDPOINT, apply=True)
         module.prepare(self.kobo, self.base / 'second', ENDPOINT, apply=True)
